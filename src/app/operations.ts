@@ -7,6 +7,7 @@ import {
 } from "@themelios/runtime/operations";
 import { z } from "zod";
 import {
+  afterWriteSchema,
   createRecordSchema,
   diffSchema,
   historySchema,
@@ -393,6 +394,200 @@ export function nousOperations(): readonly AnyOperation<NousApi>[] {
       mcp: { readOnlyHint: true },
       http: [{ method: "POST", path: "/query/lexical" }],
       execute: (app, input, ctx) => app.lexical.search(input, ctx.options),
+    }),
+    define({
+      id: "embedding.adopt",
+      description: "Save a document vector for one exact revision. The same input keeps the first vector.",
+      permission: standardPermission.write,
+      input: z.strictObject({
+        target: z.string().min(1),
+        namespace: z.string().min(1).optional(),
+        space: z.string().min(1),
+        model: z.string().min(1),
+        vector: z.array(z.number().finite()).min(1).max(16384),
+      }),
+      output: z.strictObject({
+        inputKey: z.string(),
+        record: z.string(),
+        ref: z.string(),
+        dimension: z.int().positive(),
+        created: z.boolean(),
+      }),
+      http: [{ method: "POST", path: "/embeddings", status: 201 }],
+      execute: async (app, input, ctx) => {
+        const read = await app.records.read(
+          {
+            target: input.target,
+            ...(input.namespace ? { namespace: input.namespace } : {}),
+          },
+          ctx.options,
+        );
+        const saved = await app.semantic.vectors.adopt(
+          {
+            space: input.space,
+            revision: read.revision,
+            vector: Float32Array.from(input.vector),
+            model: input.model,
+          },
+          ctx.options,
+        );
+        return {
+          ...saved,
+          record: read.record,
+          ref: read.ref,
+          dimension: input.vector.length,
+        };
+      },
+    }),
+    define({
+      id: "query.semantic",
+      description: "Rank current recall manuscripts in one embedding space with Nexus cosine.",
+      permission: standardPermission.read,
+      input: z.strictObject({
+        space: z.string().min(1),
+        namespace: z.string().min(1).optional(),
+        vector: z.array(z.number().finite()).min(1).max(16384),
+        limit: z.int().min(1).max(100).optional(),
+      }),
+      output: z.array(
+        z.strictObject({
+          record: z.string(),
+          ref: z.string(),
+          value: z.number(),
+          title: z.string().optional(),
+          body: z.string(),
+        }),
+      ),
+      mcp: { readOnlyHint: true },
+      http: [{ method: "POST", path: "/query/semantic" }],
+      execute: (app, input, ctx) =>
+        app.semantic.search(
+          {
+            space: input.space,
+            vector: Float32Array.from(input.vector),
+            ...(input.namespace ? { namespace: input.namespace } : {}),
+            ...(input.limit === undefined ? {} : { limit: input.limit }),
+          },
+          ctx.options,
+        ),
+    }),
+    define({
+      id: "edit.begin",
+      description: "Write the current manuscript into a recovery file before an external edit.",
+      permission: standardPermission.write,
+      input: z.strictObject({
+        kind: z.enum(["note", "journal"]),
+        target: z.string().min(1),
+        namespace: z.string().min(1).optional(),
+        afterWrite: afterWriteSchema,
+      }),
+      output: z.strictObject({
+        session: z.string(),
+        file: z.string(),
+        target: z.string(),
+        expected: z.string(),
+        kind: z.enum(["note", "journal"]),
+        command: z.string().optional(),
+      }),
+      http: [{ method: "POST", path: "/edits", status: 201 }],
+      present: (output) => output.file,
+      execute: (app, input, ctx) => app.editor.begin(input, ctx.options),
+    }),
+    define({
+      id: "edit.commit",
+      description: "Save a recovery file onto its original revision, or confirm a save that already landed.",
+      permission: standardPermission.write,
+      input: z.strictObject({
+        session: z.string().min(1),
+        kind: z.enum(["note", "journal"]).optional(),
+      }),
+      output: writeResultSchema,
+      http: [{ method: "POST", path: "/edits/commit" }],
+      present: (output, _app, ctx) => saved(ctx.locale, output.revision.ref, output.changed),
+      execute: (app, input, ctx) => app.editor.commit(input, ctx.options),
+    }),
+    define({
+      id: "edit.finish",
+      description: "Remove a recovery file after its text is the current manuscript.",
+      permission: standardPermission.write,
+      input: z.strictObject({ session: z.string().min(1) }),
+      output: z.strictObject({ cleared: z.boolean() }),
+      http: [{ method: "POST", path: "/edits/finish" }],
+      execute: (app, input) => app.editor.finish(input),
+    }),
+    define({
+      id: "draft.create",
+      description: "Save a complete writing draft without changing the manuscript.",
+      permission: standardPermission.write,
+      input: z.strictObject({
+        intent: z.enum(["new", "edit", "rewrite", "reflection"]),
+        body: z.string(),
+        title: z.string().optional(),
+        namespace: z.string().min(1).optional(),
+        basis: z.string().min(1).optional(),
+      }),
+      output: z.strictObject({
+        draft: z.string(),
+        intent: z.enum(["new", "edit", "rewrite", "reflection"]),
+        namespace: z.string(),
+        body: z.string(),
+        title: z.string().optional(),
+        basis: z.string().optional(),
+        supersedes: z.string().optional(),
+        adopted: z.string().optional(),
+      }),
+      http: [{ method: "POST", path: "/drafts", status: 201 }],
+      execute: (app, input, ctx) => app.drafts.create(input, ctx.options),
+    }),
+    define({
+      id: "draft.read",
+      description: "Read a saved draft.",
+      permission: standardPermission.read,
+      input: z.strictObject({ target: z.string().min(1) }),
+      output: z.strictObject({
+        draft: z.string(),
+        intent: z.enum(["new", "edit", "rewrite", "reflection"]),
+        namespace: z.string(),
+        body: z.string(),
+        title: z.string().optional(),
+        basis: z.string().optional(),
+        supersedes: z.string().optional(),
+        adopted: z.string().optional(),
+      }),
+      mcp: { readOnlyHint: true },
+      http: [{ method: "POST", path: "/drafts/read" }],
+      execute: (app, input, ctx) => app.drafts.read(input, ctx.options),
+    }),
+    define({
+      id: "draft.revise",
+      description: "Save a new complete copy of a draft.",
+      permission: standardPermission.write,
+      input: z.strictObject({
+        target: z.string().min(1),
+        body: z.string(),
+        title: z.string().optional(),
+      }),
+      output: z.strictObject({
+        draft: z.string(),
+        intent: z.enum(["new", "edit", "rewrite", "reflection"]),
+        namespace: z.string(),
+        body: z.string(),
+        title: z.string().optional(),
+        basis: z.string().optional(),
+        supersedes: z.string().optional(),
+        adopted: z.string().optional(),
+      }),
+      http: [{ method: "POST", path: "/drafts/revise" }],
+      execute: (app, input, ctx) => app.drafts.revise(input, ctx.options),
+    }),
+    define({
+      id: "draft.adopt",
+      description: "Adopt a draft into a manuscript when its basis still matches.",
+      permission: standardPermission.write,
+      input: z.strictObject({ target: z.string().min(1) }),
+      output: writeResultSchema,
+      http: [{ method: "POST", path: "/drafts/adopt" }],
+      execute: (app, input, ctx) => app.drafts.adopt(input, ctx.options),
     }),
   ];
 }

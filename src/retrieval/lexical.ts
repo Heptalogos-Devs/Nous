@@ -71,7 +71,7 @@ export class LexicalIndex {
     const rows = this.options.database.read((tx) => {
       const namespace = input.namespace
         ? tx.sql
-            .query<{ identifier: string }, [string]>(
+            .query<{ identifier: string }, [string, string]>(
               "SELECT identifier FROM nous_namespaces WHERE name = ? OR identifier = ?",
             )
             .get(input.namespace, input.namespace)

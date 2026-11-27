@@ -16,7 +16,7 @@
   "scripts": {
     "nous": "bun src/cli/main.ts",
     "check": "tsc --noEmit --pretty false",
-    "test": "bun test tests/manuscript.test.ts"
+    "test": "bun test tests"
   },
   "dependencies": {
     "@themelios/application": "file:../Themelios/temp/worktrees/nous-foundation/packages/application",
@@ -27,7 +27,8 @@
     "@themelios/storage": "file:../Themelios/temp/worktrees/nous-foundation/packages/storage",
     "@themelios/transports": "file:../Themelios/temp/worktrees/nous-foundation/packages/transports",
     "zod": "4.6.7",
-    "@node-rs/jieba": "2.0.4"
+    "@node-rs/jieba": "2.0.4",
+    "@heptalogos/nexus": "file:../Nexus/temp/worktrees/nous-node/packages/node"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

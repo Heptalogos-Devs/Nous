@@ -10,7 +10,10 @@ import { locales as storageLocales } from "@themelios/storage/locales";
 import { Records, type RecordsOptions } from "../cognition/records.ts";
 import { Concepts } from "../cognition/concepts.ts";
 import { Feedback } from "../cognition/feedback.ts";
+import { Drafts } from "../writing/drafts.ts";
+import { Editor } from "../writing/editor.ts";
 import { LexicalIndex } from "../retrieval/lexical.ts";
+import { SemanticIndex } from "../retrieval/semantic.ts";
 import { nousSchemaSql } from "../cognition/schema.ts";
 import { en } from "../locales/en.ts";
 import { zhCN } from "../locales/zh-CN.ts";
@@ -24,6 +27,9 @@ export interface NousApi extends ApplicationApi<NousSettings> {
   readonly concepts: Concepts;
   readonly feedback: Feedback;
   readonly lexical: LexicalIndex;
+  readonly semantic: SemanticIndex;
+  readonly drafts: Drafts;
+  readonly editor: Editor;
   enableBackground(): void;
   backgroundAccepted(): boolean;
 }
@@ -66,6 +72,10 @@ function openNous(context: ApplicationContext<NousSettings>): NousApi {
     database: context.database,
     materials: context.api.materials,
   });
+  const semantic = new SemanticIndex({
+    database: context.database,
+    materials: context.api.materials,
+  });
   const records = new Records({
     database: context.database,
     materials: context.api.materials,
@@ -87,12 +97,28 @@ function openNous(context: ApplicationContext<NousSettings>): NousApi {
     execution: context.env.execution,
     instanceId: context.env.instance.id,
   });
+  const drafts = new Drafts({
+    database: context.database,
+    materials: context.api.materials,
+    records,
+    execution: context.env.execution,
+    clock: context.env.clock,
+  });
+  const editor = new Editor({
+    records,
+    instanceId: context.env.instance.id,
+    stateDir: context.env.paths.state,
+    configuration: context.env.configuration,
+  });
   return {
     ...context.api,
     records,
     concepts,
     feedback,
     lexical,
+    semantic,
+    drafts,
+    editor,
     enableBackground() {
       gate.background = true;
     },

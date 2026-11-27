@@ -1,10 +1,13 @@
 #!/usr/bin/env bun
 import { resolve } from "node:path";
+import { appError } from "@themelios/core";
 import { Installation } from "@themelios/runtime";
 import { standardPermission, type Principal } from "@themelios/runtime/operations";
 import { runApplicationCli } from "@themelios/transports";
 import { createNousApplication } from "../app/module.ts";
 import { allNousOperations } from "../app/operations.ts";
+import { openEditor } from "./edit.ts";
+import { serveNous } from "../server.ts";
 
 const localPrincipal: Principal = {
   id: "local",
@@ -37,6 +40,7 @@ if (import.meta.main) {
         cwd,
         signal: controller.signal,
         useInstallation,
+        serve: serveNous,
         configure(wiring) {
           wiring.program
             .command("init")
@@ -49,6 +53,58 @@ if (import.meta.main) {
                 : useInstallation(".");
               await wiring.emit(await selected.instance(opts.name).init());
             });
+          for (const kind of ["journal", "note"] as const) {
+            const existing = wiring.program.commands.find((command) => command.name() === kind);
+            const group = existing ?? wiring.program.command(kind);
+            group
+              .command("edit [target]")
+              .description(
+                `Open ${kind} text in the configured editor and save it on the original revision.`,
+              )
+              .option("--resume <session>", "commit an existing recovery session")
+              .option("--namespace <name>", "namespace name or identifier")
+              .action(
+                async (
+                  target: string | undefined,
+                  opts: { resume?: string; namespace?: string },
+                ) => {
+                  wiring.permission("edit.commit");
+                  if (opts.resume) {
+                    const session = resolve(wiring.cwd, opts.resume);
+                    const saved = await wiring.session((api, ctx) =>
+                      api.editor.commit({ session, kind }, ctx.options),
+                    );
+                    await wiring.emit(saved);
+                    await wiring.session((api) => api.editor.finish({ session }));
+                    return;
+                  }
+                  if (!target) {
+                    throw appError("nous.edit_session_invalid", { details: { reason: "missing target" } });
+                  }
+                  const started = await wiring.session((api, ctx) =>
+                    api.editor.begin(
+                      {
+                        kind,
+                        target,
+                        ...(opts.namespace ? { namespace: opts.namespace } : {}),
+                      },
+                      ctx.options,
+                    ),
+                  );
+                  if (!started.command) {
+                    throw appError("nous.editor_missing", {
+                      details: { file: started.file, session: started.session },
+                    });
+                  }
+                  await openEditor(started.command, started.file);
+                  const saved = await wiring.session((api, ctx) =>
+                    api.editor.commit({ session: started.session, kind }, ctx.options),
+                  );
+                  await wiring.emit(saved);
+                  await wiring.session((api) => api.editor.finish({ session: started.session }));
+                },
+              );
+          }
         },
       },
     );

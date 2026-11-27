@@ -88,6 +88,7 @@ CREATE TABLE nous_drafts (
   time_json TEXT NOT NULL CHECK (json_valid(time_json)),
   adopted_record TEXT,
   adopted_ordinal INTEGER,
+  supersedes TEXT,
   created_seq INTEGER NOT NULL REFERENCES commits(seq),
   recorded_at TEXT NOT NULL
 ) STRICT;
