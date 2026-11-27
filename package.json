@@ -1,14 +1,36 @@
 {
-  "name": "nous-development",
+  "name": "nous",
+  "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "bin": {
+    "nous": "src/cli/main.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": "1.4.4"
+  },
   "scripts": {
-    "format": "npm exec --yes -- prettier --write .",
-    "format:check": "npm exec --yes -- prettier --check ."
+    "nous": "bun src/cli/main.ts",
+    "check": "tsc --noEmit --pretty false",
+    "test": "bun test tests/manuscript.test.ts"
+  },
+  "dependencies": {
+    "@themelios/application": "file:../Themelios/temp/worktrees/nous-foundation/packages/application",
+    "@themelios/content": "file:../Themelios/temp/worktrees/nous-foundation/packages/content",
+    "@themelios/core": "file:../Themelios/temp/worktrees/nous-foundation/packages/core",
+    "@themelios/models": "file:../Themelios/temp/worktrees/nous-foundation/packages/models",
+    "@themelios/runtime": "file:../Themelios/temp/worktrees/nous-foundation/packages/runtime",
+    "@themelios/storage": "file:../Themelios/temp/worktrees/nous-foundation/packages/storage",
+    "@themelios/transports": "file:../Themelios/temp/worktrees/nous-foundation/packages/transports",
+    "zod": "4.6.7",
+    "@node-rs/jieba": "2.0.4"
   },
   "devDependencies": {
-    "prettier": "3.9.10"
-  },
-  "engines": {
-    "node": ">=24"
+    "@types/bun": "1.4.4",
+    "typescript": "7.0.2"
   }
 }
