@@ -2,7 +2,7 @@
 
 ## 模板缓存
 
-Jinja Environment 与 bytecode cache 复用编译结果。PromptResource 的版本覆盖 manifest 和 literal include/extends 的实际内容。模板缓存 key 包含资源版本与相关编译设置；手工改模板后下一次准备取得新版本。
+Themelios 复用 Liquid 模板解析结果，以资源路径和实际模板内容区分。实例模板编辑完成后，下一次准备读取新的有效模板。
 
 ## 模型前缀缓存
 
@@ -14,7 +14,7 @@ Jinja Environment 与 bytecode cache 复用编译结果。PromptResource 的版�
 
 相同 Artifact、精确选区、转换参数与工具版本，可复用已有转换结果，例如 PDF 页图或音轨。key 覆盖真实输入和转换规格；某个文件名或同一 task ID 不足以作为复用依据。
 
-ResultStore 已保存输入和 producer，复用查询在媒体 owner 中完成，不再复制一个可修改的“派生历史”表。
+Content 的表示索引从精确选区和配方定位已保存的成果。转写的保存与重试见[语言任务与完成成果](durable-computation.md)。
 
 ## 模型产物复用
 
@@ -24,4 +24,4 @@ ResultStore 已保存输入和 producer，复用查询在媒体 owner 中完成�
 
 ## 记录生命周期
 
-正式输入、输出和被采用的请求快照不随 Jinja/HTTP/Trace 缓存清理。缓存只是加速或临时诊断，删除缓存后仍可按标识符读取产品结果。
+正式输入、输出和被采用的请求快照随实例成果保存。模板解析缓存、HTTP 缓存和诊断文件可独立清理。

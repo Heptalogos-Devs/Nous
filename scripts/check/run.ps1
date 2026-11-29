@@ -1,4 +1,13 @@
-#requires -Version 7.0
-$python = Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1
-& $python.Source -B (Join-Path $PSScriptRoot 'manage.py') @args
-exit $LASTEXITCODE
+param([switch]$All)
+$nousRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+Push-Location -LiteralPath $nousRoot
+try {
+    & bun run check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($All) {
+        & bun run test
+        exit $LASTEXITCODE
+    }
+} finally {
+    Pop-Location
+}

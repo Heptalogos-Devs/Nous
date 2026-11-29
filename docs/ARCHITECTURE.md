@@ -1,87 +1,33 @@
-# Nous 应用与 Wave Native 架构
+# Nous 应用架构
 
-## 产品能力与本次范围
+Nous 是运行在 Bun 上的独立长期认知应用。发布包消费 Themelios 的公共包和 Nexus 的原生包。用户使用 CLI、SDK 或显式启动的协议服务，所有入口共用同一份操作目录和实例资源。
 
-Nous 提供独立的内容处理与长期认知能力。实例、配置、CAS、Artifact、ProcessingResult、模型、Prompt、媒体和 Embedding 是共同基础。Runtime 装配类型化完整操作，CLI、程序内 SDK 和本地宿主使用同一操作目录。正文、处理结果、草稿和检索快照分别在所属事务中保存。
+## 项目职责
 
-Wave 集合是检索输入与可重建投影。cognition 拥有正式文稿、版本、Concept 与采用；按一致读事务提供类型化 CorpusView，清单导入也调用同一个 Wave 构建能力。内容字节和精确选区继续由 Artifact/TextView 提供。
+| 项目 | 正式职责 |
+| --- | --- |
+| Themelios | 安装、实例身份与锁、配置及会话、执行和取消、SQLite 与字节存储、材料与模型结果、模型和提示词、通用传输。 |
+| Nexus | 向量与图计算、候选评估、分数与读出、原生计算的资源和取消。输入和结果携带宿主提供的身份。 |
+| Nous | 命名空间与文稿、正式修订、草稿和采纳、引用与概念、当前语料视图、检索证据、工作情境和反馈。 |
 
-## 调用方向
+[应用装配](../src/app.ts) 按实例建立业务模块。[操作目录](../src/operations.ts) 提供输入、结果和入口权限。CLI 负责输入和呈现，协议服务负责传输。安装和实例 ID 由 Themelios 解析，同一 ID 进入文稿与编辑会话。
 
-```text
-进程内 SDK / CLI / 本地宿主
-  ↓
-完整应用操作：配置、生成、媒体解释、向量、Wave、认知文稿/采用/查询
-  ├─ 内容接纳/读取/结果采用 → ArtifactStore、ResultStore → CAS、Database
-  ├─ 语言阶段 → 当前调用的任务合同与 Prompt → ModelExecutor → 连接与凭据 → 网关
-  ├─ 确定性准备 → MediaPreparer → Pillow、PDFium、FFmpeg
-  └─ Wave → 内容/向量 owner、确定性媒体抽文 → 冻结资产 → Rust Native
-                                           └─ retrieval Engine / Snapshot
-                                               ├─ 词项/ANN 索引
-                                               ├─ VCP 数值闭包
-                                               └─ Nous 数值扩展
+宿主持有实例时，本地 CLI 通过 Themelios 提供的本机通道调用同一操作。执行状态和日志由运行时关联，业务操作继续返回各自的结果。
 
-组合根：生命周期与依赖装配
-共同基础：配置快照、Clock、Execution、Database、CAS、错误、轻量观测
-普通实例：open_instance → 业务 Runtime；明确要求的维护在调用中等待
-显式宿主：run_host → 当前 Runtime 中的后台 Task → 同一领域标注/刷新操作
-```
+## 文稿、引用和正式采用
 
-跨内容和媒体的批量准备归 application/preparation；content 拥有范围和结构，media 拥有确定性表示。MediaPreparer 不持有模型执行器；ModelExecutor 不读取业务数据库。应用操作可以调用其它具有明确业务作用的操作，但不相互递归、不从整个 Runtime 查找依赖。CLI 不创建候选配置或另一套模型/模板编译路径。
+[文稿模块](../src/manuscripts/index.ts) 持有命名空间、正文版本、引用和草稿。一次修订在同一事务核对预期版本并提交正文和业务关系。采纳草稿也在该事务登记正式引用。保留原件、派生结果及其精确选择的规则来自 Themelios Content，业务引用通过正式外键参与保留。
 
-领域任务先确定共同处理的语义单元，再由模型路线规划该单元的实际表示。所选材料、实际输入与命名产物分别保存；内容读取统一展开原件及其已有表示，认知来源在此基础上保留正式修订和用途。领域名称见[领域词汇](../GLOSSARY.md)。
+编辑会话记住原始版本和保存身份。外部编辑器退出前，正文在恢复文件中。保存失败时可按同一基准继续，重复确认已经提交的会话直接得到原修订。
 
-Journal 的事务保存核心负责正文和来源；完整 RecordOperations 用例在同一 WriteTx 中组织修订、草稿采用及反馈关联。提交后由维护 owner 执行或启动标注与刷新。NamespaceRef 表示稳定域身份，见[维护架构](design/cognition/maintenance-architecture.md)。
+## 从搜索到证据
 
-## 状态所有权
+文稿模块在一次读取中捕获可搜索的精确修订。词法索引和向量由正式修订及其材料生成。词法路径可以独立搜索。语义路径通过 Themelios 的模型绑定生成或复用向量，再用 Nexus 进行计算。[Wave](../src/wave/index.ts) 将候选、评分和字节选区组织成证据，正式保存时依赖精确修订和材料。读取结果和续读来源沿这份证据返回。
 
-| 状态 | 所有者 |
-|---|---|
-| 配置定义、来源、保存值和有效代 | Configuration |
-| 配置修改的绑定与资源采用 | ConfigurationOperations，调用相应 owner |
-| 不可变字节及 owner/slot 引用 | ContentStore |
-| 原件、派生物与实际处理输入输出 | ArtifactStore、ResultStore |
-| 原件、离散选择、slot、role 和已确认类型 | SelectedInputs 与内容 owner；路线从原选择规划实际表示 |
-| 当前调用的语言任务与完成结果 | models.generation；领域任务解释结果，多阶段由 MediaAnalysis 组织 |
-| 模型请求、尝试、流与响应 | ModelExecutor，协议适配由成熟依赖承担 |
-| 模板内容与输入输出合同 | PromptCatalog 与具体任务定义 |
-| 向量空间、已采用向量及输入映射 | Embedding owner |
-| Wave 集合、不可变投影单元、组件清单和活动快照 | Wave owner；当前视图资格由认知用例决定 |
-| 冻结矩阵、索引和单次查询观测 | Native，均为可重建计算资产 |
-| Note/Journal 正文版本与来源 | cognition 文稿 owner，共享有限版本保存机制 |
-| 正式 Concept 与标注绑定 | cognition 各负责操作，固定意义/正文版本 |
-| 当前知识视图与反馈 | cognition，复用 Wave 发布与检索；Native 不写认知 |
-| 当前运行期后台操作 | Execution 持有普通 Task 及有界终态；维护请求由认知 owner 解释 |
-| 标注与刷新业务 | cognition maintenance，前台和后台共用完整操作 |
-| 实例日志与遥测出口 | Runtime 的 LoggingSession/Observability；根操作绑定临时上下文 |
-| 编辑中未提交的正文 | CLI EditSession 持有恢复文件，正式保存确认后结束 |
+[外部集合](../src/wave/collections/) 接受文件和材料选区，将候选、概念、来源关系与发布引用一同固定。集合名称指向当前快照，快照引用精确指向一次发布。文件正文、选区和向量仍走应用共用的内容与向量操作。
 
-## 事务与副作用
+## 从材料到写作和使用
 
-耗时解码、模型调用、索引构建与 CAS 发布在短写事务外。完整用例开启 WriteTx，同一成果及其引用、正文及其来源、标注采用或快照及其关系分别原子提交；认知调用者在快照发布事务中决定是否提升当前指针。
+模型任务共享材料选择、配置、执行和持久化接口。Nous 的任务给模型传递当前写作或阅读所需的选择，业务模块决定如何形成草稿或阅读成果。草稿、正式文稿、检索证据、阅读稿和工作修订分别拥有生命周期，链接保留实际使用的版本。
 
-已保存的提案和写作成果可独立读取、采用或重新组装草稿。结果保存所选材料、实际输入、具名输出、领域上下文和坐标映射；草稿保存完整正文、精确基准及来源。Native 只接收已冻结的数组和快照，不打开业务 SQLite，也不从 Python 回调逐条加载数据。
-
-认知捕获决定本次组资格和正式上下文；Wave 依据各文档的真实计算输入复用投影单元，共享来源图在本次组装中合并。快照持有组上下文和单元成员，单元持有文档计算资料。Native 行号在 Wave 接缝一次转换为类型化候选、排名依据和交付片段，认知查询继续绑定正式修订，入口负责呈现。
-
-## 资源与并发
-
-CPython 3.14、uv 与当前成熟依赖继续使用；Rust 通过 PyO3/maturin 接入。现行 Native 工作区是复用来源，不是不可变接口。计算脱离 Python 后使用自有不可变内存和一个实例级有界 Rayon 池。
-
-Execution 控制接纳、根操作、截止时间和真实 Task／worker 寿命；模型连接、文件读取、媒体转换和 Native 计算分别管理自身容量。Native 合作取消由 Rust token 实现，取消后等待实际计算退出再释放资产。
-
-后台维护仅在当前 Runtime 启用时接纳，任务结束或进程退出后不再运行。关闭先停止接纳、等待或取消活动操作，并等待线程、子进程和 Native 计算实际退出，再关闭连接、存储和实例锁。已经提交的成果继续按正式引用读取。
-
-数据库、内容、模型与 Wave 分别使用已解析配置。Rust 算法参数由其真实配置类型导出 schema/defaults，Python 配置目录承接；不保留两套手写默认值。
-
-## 开发边界
-
-现有 VCP 数值模块与 DTSC 保留。Wave 共享不可变投影单元，以同源清单绑定索引与映射；资产由借用、成员引用和明确清理管理。仍需全量构建的 Native 组件按真实依赖重算。分词保持开发者的独立实验。WorkContext—Wave—Steward—实际使用—情境反馈为后续主线；完整 NousQL、任意历史视图、Social/Ego/Dream/Episode 见[后续计划](plans/cognitive-use-next.md)。
-
-现行代码可以按真实用途重新组织。没有外部兼容承诺的接口直接迁移，旧路径和专属支撑随替换删除。临时样本和诊断留在 temp，网关补丁与独立语音工具保持独立。
-
-## 深模块与正文结构
-
-具体迁移位置见 [操作所有权](design/foundation/operation-ownership.md)。Rust retrieval 拥有 Engine/Snapshot 与查询业务，PyO3 只做语言边界。纯 schema 模块由组合根显式装配，业务服务不通过隐含导入注册表。
-
-Journal 正文、版本、概念标注、关系结构和支持来源见 [Journal](design/cognition/journal.md)。具体模块接入见 [认知架构](design/cognition/integration.md)。正文保存与索引发布分别完成；current 查询按 [视图合同](design/cognition/current-retrieval.md)捕获一致代次，不依赖旧图过滤补偿。
+[模型工具](../src/model-tools/index.ts) 通过同一模型绑定发现、预览和发出实际请求。[媒体工具](../src/media-tools/index.ts) 复用 Themelios 的 PDF、图像和 FFmpeg 准备，保存实际用于转写和分析的材料范围。

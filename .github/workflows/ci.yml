@@ -1,29 +1,55 @@
-name: Python runtime
-on: [push, pull_request]
+name: Nous build and package
+
+on:
+  workflow_dispatch:
+    inputs:
+      themelios_ref:
+        description: Themelios source commit
+        required: true
+        type: string
+      nexus_ref:
+        description: Nexus source commit
+        required: true
+        type: string
+
 permissions:
   contents: read
+
 jobs:
-  runtime:
-    name: check
-    runs-on: ubuntu-24.04
-    env:
-      UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/temp/venvs/nous
-      UV_NO_EDITABLE: "1"
-      CARGO_TARGET_DIR: ${{ github.workspace }}/temp/build/native
+  package:
+    strategy:
+      matrix:
+        platform: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7.0.1
         with:
-          enable-cache: true
-      - uses: dtolnay/rust-toolchain@master
+          repository: ArsvineZhu/Themelios
+          ref: ${{ inputs.themelios_ref }}
+          path: temp/upstreams/Themelios
+          token: ${{ secrets.UPSTREAM_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
         with:
-          toolchain: 1.97.0
-      - name: Install the Python project
-        run: |
-          uv python install 3.14
-          uv sync --locked
-      - name: Python contracts
-        run: |
-          sh scripts/check/run.sh --profile ci
+          repository: ArsvineZhu/Nexus
+          ref: ${{ inputs.nexus_ref }}
+          path: temp/upstreams/Nexus
+          token: ${{ secrets.UPSTREAM_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: Prepare dependencies
+        run: bun run prepare:workspace --themelios-source temp/upstreams/Themelios --nexus-source temp/upstreams/Nexus
+      - run: bun run check
+      - run: bun run lint:agent src scripts
+      - run: bun run test
+      - run: bun run pack:release
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nous-${{ matrix.platform }}-${{ runner.arch }}
+          path: temp/work/releases/*/
+          if-no-files-found: error

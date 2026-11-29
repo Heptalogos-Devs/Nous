@@ -1,0 +1,8 @@
+{
+  "typeAware": {
+    "enabled": true
+  },
+  "cache": {
+    "dir": "temp/cache/fallow"
+  }
+}

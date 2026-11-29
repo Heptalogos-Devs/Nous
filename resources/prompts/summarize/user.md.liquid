@@ -1,0 +1,9 @@
+{% if question %}Question: {{ question }}
+{% endif %}{% if instructions %}Instructions: {{ instructions }}
+{% endif %}
+{% for source in sources %}
+## {{ source.key }}{% if source.name %} · {{ source.name }}{% endif %}
+Original extent: {{ source.originalExtent | extent }}
+Selected range: {{ source.requestedRange | range }}
+Delivered: {% for item in source.delivered %}{{ item | delivery }}{% unless forloop.last %}; {% endunless %}{% endfor %}
+{% endfor %}

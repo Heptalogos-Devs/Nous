@@ -1,4 +1,8 @@
-#!/bin/sh
+#!/usr/bin/env sh
 set -eu
-script_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
-exec python3 -B "$script_dir/manage.py" "$@"
+nous_root="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
+cd "$nous_root"
+bun run check
+if [ "${1:-}" = "--all" ]; then
+    bun run test
+fi

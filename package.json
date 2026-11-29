@@ -1,14 +1,88 @@
 {
-  "name": "nous-development",
-  "private": true,
+  "name": "nous",
+  "version": "0.1.0",
+  "description": "Local manuscripts, exact citations and knowledge retrieval.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "nous": "./dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "resources",
+    "docs/design/interfaces/cognition-cli.md",
+    "docs/design/interfaces/instance-selection.md",
+    "docs/design/interfaces/diagnostics.md",
+    "docs/design/interfaces/jobs-and-host.md",
+    "docs/design/interfaces/remote-protocols.md",
+    "docs/design/interfaces/time-cli.md",
+    "docs/design/interfaces/tools-cli.md",
+    "docs/design/interfaces/wave-cli.md",
+    "docs/examples/wave/collection.json",
+    "docs/examples/wave/context.json",
+    "docs/examples/wave/stages.json",
+    "docs/examples/wave/texts",
+    "scripts/README.md",
+    "scripts/check/README.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4.4 <1.5"
+  },
   "scripts": {
-    "format": "npm exec --yes -- prettier --write .",
-    "format:check": "npm exec --yes -- prettier --check ."
+    "prepare:workspace": "bun scripts/prepare.ts",
+    "deps": "bun scripts/dependencies.ts",
+    "build": "bun scripts/build.ts",
+    "pack:release": "bun scripts/release.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "format": "prettier --write \"src/**/*.ts\" \"scripts/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"scripts/*.ts\" \"tests/**/*.ts\"",
+    "lint:agent": "oxlint --format=agent"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "@huggingface/tokenizers": "0.2.0",
+    "@themelios/application": "0.1.0",
+    "@themelios/content": "0.1.0",
+    "@themelios/core": "0.1.0",
+    "@themelios/media": "0.1.0",
+    "@themelios/models": "0.1.0",
+    "@themelios/pdf": "0.1.0",
+    "@themelios/runtime": "0.1.0",
+    "@themelios/storage": "0.1.0",
+    "@themelios/transports": "0.1.0",
+    "commander": "15.1.0",
+    "diff": "9.0.0",
+    "micromark": "4.0.3",
+    "p-queue": "9.3.1",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "string-argv": "0.4.0",
+    "unified": "11.0.5",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@heptalogos/nexus": "0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@heptalogos/nexus": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "prettier": "3.9.10"
-  },
-  "engines": {
-    "node": ">=24"
+    "@types/bun": "1.4.4",
+    "@types/node": "26.6.6",
+    "oxlint": "1.93.0",
+    "prettier": "3.9.10",
+    "typescript": "7.0.2"
   }
 }

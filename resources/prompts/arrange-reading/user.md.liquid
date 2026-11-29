@@ -1,0 +1,18 @@
+## Reading purpose
+
+{{ purpose }}
+{% if query %}
+Question that produced the evidence: {{ query }}
+{% endif %}
+{% if language %}
+Requested language: {{ language }}
+{% endif %}
+
+## Supplied passages
+
+{% for source in sources %}
+### {{ source.key }}{% if source.name %} · {{ source.name }}{% endif %}
+
+Original extent: {{ source.originalExtent | extent }}. Requested selection: {{ source.requestedRange | range }}.
+Delivered: {% for part in source.delivered %}{{ part | delivery }}{% unless forloop.last %}; {% endunless %}{% endfor %}.
+{% endfor %}

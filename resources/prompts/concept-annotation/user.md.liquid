@@ -1,0 +1,11 @@
+{% if known.size > 0 %}
+## 可复用的含义
+{% for item in known %}- {{ item.key }} · {{ item.label }}：{{ item.description }}
+{% endfor %}
+{% else %}
+本次没有候选概念。每个 concept 的 reuseKey 都填 null。
+{% endif %}
+## 本次正文区块
+{% for source in sources %}- {{ source.key }} · {{ source.requestedRange | range }}
+{% endfor %}
+正文内容按该顺序提供在附件中。

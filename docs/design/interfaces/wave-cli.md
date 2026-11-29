@@ -1,48 +1,51 @@
-# Wave 产品入口
+# Wave 集合
 
-## 命令
+用 `nous tools wave` 检索独立资料集。清单可以引用本地文件、内联文字或实例中已经保存的 Artifact。构建会保存快照及其原文引用，无需先创建 Note 或 Journal。文稿集合使用 [Nous 查询命令](cognition-cli.md)。
 
-继续使用长期产品前缀 `nous tools`，不建立第二套实验服务。当前 `model/media/content/result/embedding` 命令继续有效。
+## 构建与读取
+
+在已初始化的安装中，使用同一安装根执行以下命令。
 
 ```sh
-nous --instance ./temp/nous-wave tools wave build --manifest ./collection.json --space chosen-text
-nous --instance ./temp/nous-wave tools wave inspect "<完整wav标识符>"
-nous --instance ./temp/nous-wave tools wave inspect "<完整wav标识符>" --concept "resource-ownership"
-nous --instance ./temp/nous-wave tools wave query "<完整wav标识符>" "取消之后文件为何仍被占用" --mode hybrid
-nous --instance ./temp/nous-wave tools wave query "<完整wav标识符>" "此前相关经验" --context ./context.json --core "resource-ownership" --cue "协程退出与实际工作结束的区别" --explain
-nous --instance ./temp/nous-wave tools wave query "<完整wav标识符>" "查找解决过程" --mode rivermemo --thinking-stages ./stages.json
-nous --instance ./temp/nous-wave tools wave query "<完整wav标识符>" "字面线索" --mode rivermemo --vector-ref ./vector.json --candidate-pool ./pool.json
-nous --instance ./temp/nous-wave tools wave read "<完整wav标识符>" "candidate-key" --sources
-nous --instance ./temp/nous-wave tools wave segment "<完整wav标识符>" ./context.json
-nous --instance ./temp/nous-wave tools wave cleanup --keep-recent 2 --retain "<需保留的快照>"
+nous --installation ./data tools wave build --manifest ./docs/examples/wave/collection.json --json
+nous --installation ./data tools wave query resource-and-evidence "资源所有权 事务" --mode lexical --grouping document --json
+nous --installation ./data tools wave read resource-and-evidence summary --sources --json
+nous --installation ./data tools wave inspect resource-and-evidence --concept resource-ownership --json
+nous --installation ./data tools wave status --json
 ```
 
-wav 标识符由共用可读标识符能力分配并持久保存，例子中的占位符替换为 build 实际返回的完整标识符，并保留引号。candidate-key 是集合内稳定 key，使用实际命中键并保留引号；hit 同时返回可直接用 content read 的精确 Artifact 与选区。
+清单的 `documents[].input.file` 相对清单所在目录解析。每份原文有独立 key，`derived_from` 记录派生上游，`evidence_group` 可标明多个原件属于同一独立来源。清单也可提供候选选区、完整块布局、词义及别名、按原文排列的概念路径、证据组和正负关联。
 
-build 的 --space 覆盖清单未指定值；两处都给且冲突时明确报错，避免静默选择另一向量空间。清单本地路径相对其文件位置，与 shell cwd 无关。重复 --core/--cue 顺序保持。query 的 --filter 接收 CandidateFilter JSON，--top-k 指定结果数量。
+`resource-and-evidence` 是集合名称，每次都解析到当前快照。使用构建返回的 `snapshot.identifier` 可打开指定快照。重复构建同样的输入复用原快照。读取 `candidate` 返回完整候选及真实选区，`--sources` 展开独立来源。构建 PDF 时使用实例已经启用的文本准备能力，结果保留原 PDF 页的引用。
 
-## 输入与默认呈现
+选区使用 Themelios 的 `kind` 范围，清单也可直接写 `{"start_line":3,"end_line":7}`、`{"start_byte":0,"end_byte":128}` 或 `{"pages":[2,4]}`。字节选区是半开 UTF-8 范围，行与页从 1 开始。
 
-query 普通文字即可使用。context JSON 提供有序片段，roles 和序位可读；Thinking stages 使用候选 key 数组和阶段名称，不要求内部矩阵/UUID。
+`cleanup` 释放旧快照所持的引用。当前快照和正在读取的快照会保留，`--keep-recent` 指定每个集合额外保留的最近旧快照数，`--retain` 可指定多个准确快照。由其他结果持有的原文继续由 Content 的引用关系保留。
 
-普通返回按 Native 数组顺序显示排名、ranking_score、可用的 quality_score、score_kind、正文片段、概念匹配、精确短引用和来源摘要。--explain 展开本次 lane、quality/ranking score、实际算法版本、context/cue 作用、传播/反证路线与裁剪信息。默认不打印向量、全部 CSR 和全部参数。
+## 向量、拓扑和查询范围
 
-cleanup 显式删除不再保留的旧快照与无引用组件；当前快照、运行中的读取、正在准备的结果和正式反馈所需快照自动保留。`--keep-recent` 指定每个集合额外保留的最近快照数，`--retain` 可重复指定本次保留的快照。
+配置支持 query 与 document 的余弦嵌入绑定后，用 `--model` 将该绑定用于构建。也可用 `--space` 指定绑定或唯一匹配的嵌入空间。向量快照固定模型配置指纹，模型配置变化后重新构建当前集合。向量和拓扑模式使用适用于当前平台的 Nexus 原生包。
 
---json 返回同一公开结果的完整类型，日志与进度到 stderr。read 在原 owner 取回真实原文，不让模型“补写”匹配段落。近重复折叠的其他来源可以展开。
+```sh
+nous --installation ./data tools wave build --manifest ./docs/examples/wave/collection.json --model recall --json
+nous --installation ./data tools wave query resource-and-evidence "取消等待之后如何释放资源" --mode hybrid --explain --json
+nous --installation ./data tools wave query resource-and-evidence "取消等候 资源所有权与事务" --mode rivermemo --core cancellation --core resource-ownership --thinking-stages ./docs/examples/wave/stages.json --explain --json
+nous --installation ./data tools wave segment resource-and-evidence ./docs/examples/wave/context.json --json
+nous --installation ./data tools wave cleanup --keep-recent 2 --retain "<snapshot.identifier>" --json
+```
 
-## 通路与开发辅助
+六种模式为 `lexical`、`dense`、`tagmemo`、`rivermemo`、`hybrid` 和 `dtsc`。结果包含分数通道、候选 key 和真实原文选区。按文稿分组可用 `--grouping document --passages-per-group 3`。Thinking 可返回阶段、路径、原文选区与真实传播边。用户提供的负关联可用 `--counterevidence` 随结果读取。
 
-构建、查询、inspect、read 都是正式应用操作。CLI 不把清单转成另一份算法模型，也不重新调用模型或写索引。新入口以后直接复用 WaveOperations。
+`--context` 读取按 `sequence` 排列的文字或原文片段，`--core` 指定概念 key，`--cue` 提供线索。`--filter` 接收确切候选 key 或按时间轴声明的范围。时间匹配复用实例的时间域及精确比较。
 
-临时样本、一次性速度测量与故障定位脚本放 temp，不新增 nous dev/benchmark 平台。普通 --explain 的阶段耗时和规模已足够支持早期算法观察。
+`--vector-ref` 接收嵌入工具生成的 query 向量引用。引用包含 `artifact`、`index`、`purpose`、`space`、`dimensions` 和 `fingerprint`。`--candidate-set` 读入 `{snapshot,entries:[{candidate,lanes:{lane:{score,rank}}}]}`，固定本次读出的候选，在查询时仍应用所需过滤。
 
-## 已有向量与固定候选
+## 表达式和程序
 
-`--vector-ref` 读取 Embedding owner 的 VectorRef JSON：`space` 为完整 SpaceDefinition、`purpose` 为 `query`、`artifact` 为已采用向量矩阵的 ArtifactRef、`row_index` 为矩阵行。Wave 核对快照空间并通过 EmbeddingOperations.read_vector 读取；文字继续提供字面线索，原始查询向量复用该行。
+`--expression` 接收 JSON 查询树。叶节点 `{"kind":"term","text":"词项"}` 可带候选过滤和数量上限，`all` 和 `any` 节点对实际候选 key 求交或并。也可以用可重复的 `--aspect` 增加检索分支，用 `--prefer`、`--avoid` 或 `--sort occurred,asc` 指定组合后的次序。
 
-`--candidate-pool` 的 JSON 为 `{snapshot, entries:[{candidate, lanes:{lane:{score,rank}}}]}`。snapshot 使用明确 wav 标识符或 snapshot id，candidate 使用该快照的 key，rank 从一开始。固定池适用于 rivermemo、hybrid 和 dtsc；系统执行一次 observe 后直接读出给定候选，不再次 ANN/BM25。空 entries 返回空命中；`--filter` 继续限制允许集合。
+`--program` 可以选择内置程序或 `wave.programs` 中定义的程序。每个节点声明 `id`、`operator`、按类型连接的 `inputs` 和 `parameters`，输入引用形如 `{ node = "query", port = "lexical" }`。程序输出必须连接 `evidence` 端口。Wave 在调用模型前检查端口和环。
 
-Thinking 在同一次观测上执行。通过 `wave.native.query.pipeline.spikeRouting.maxTransitionRecords` 明确设置记录额度；0 表示禁用。结果分别报告 records_disabled、records_missing、records_truncated 或 no_grounded_route，非法请求和计算失败保留错误。查询不改变配置中的记录额度。
+`rank.fuse` 可配置 `k` 与各输入的 `weights`。多个连接引用同一个排名端口时只采用第一次引用。接入 `passages.evaluate` 可以把原文段落交给配置的重排或评价模型。选择 `method = "evaluate"` 时通过 `scale` 指定数值区间或标签，实际评价写入 `assessment`。
 
-清单和 context 文件的 selector 直接使用内容 SourceSelection。例如 `{"start_line":3,"end_line":7}` 读取原 Artifact 第 3–7 行，`{"start_byte":0,"end_byte":128}` 读取字节区间，`{}` 选择全文。候选坐标始终指向原件；文稿已经指定范围时，通过共同 restrict 保持候选位于该范围内。
+`--budget` 可与 `--budget-unit bytes`、`characters` 或 `tokens` 一起使用。token 预算使用实例 `wave.tokenizerPath` 指定的 tokenizer，可选 `wave.tokenizerConfigPath` 指定附加配置。

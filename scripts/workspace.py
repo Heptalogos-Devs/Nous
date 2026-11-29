@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 import tomlkit
@@ -47,24 +46,10 @@ def install(prefix: Path, package: str) -> None:
     )
 
 
-def sync_graph(graph: str) -> None:
-    """Wait for an active index writer without removing its lock."""
-    for attempt in range(4):
-        result = subprocess.run([graph, "sync"], cwd=ROOT, capture_output=True, text=True)
-        if result.returncode == 0:
-            print(result.stdout, end="", flush=True)
-            return
-        output = result.stdout + result.stderr
-        if "lock" not in output.lower() or attempt == 3:
-            raise RuntimeError(f"CodeGraph 同步失败：{output.strip()}")
-        print("CodeGraph 正在更新，稍候重试。", flush=True)
-        time.sleep(1)
-
-
 def configure_mcp(graph_command: str, graph_args: list[str], environment: dict[str, str]) -> None:
     """Update only the two managed servers, preserving other Codex settings."""
-    home = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
-    path = home / "config.toml"
+    config = ROOT / ".codex"
+    path = config / "config.toml"
     original = path.read_text(encoding="utf-8") if path.exists() else ""
     doc = tomlkit.parse(original) if original else tomlkit.document()
     servers = doc.setdefault("mcp_servers", tomlkit.table())
@@ -82,21 +67,20 @@ def configure_mcp(graph_command: str, graph_args: list[str], environment: dict[s
     ):
         server = servers.setdefault(name, tomlkit.table())
         server.pop("url", None)
-        server.pop("enabled_tools", None)
-        server.pop("disabled_tools", None)
         server["command"] = command
         server["args"] = args
+        server["cwd"] = str(ROOT)
         server["enabled"] = True
         if name == "zvec-grep":
             server.setdefault("startup_timeout_sec", 120)
         server_env = server.setdefault("env", tomlkit.table())
         for key, value in values.items():
             server_env[key] = value
-    home.mkdir(parents=True, exist_ok=True)
+    config.mkdir(parents=True, exist_ok=True)
     updated = tomlkit.dumps(doc)
     if updated != original:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=home, delete=False
+            mode="w", encoding="utf-8", dir=config, delete=False
         ) as temp:
             temporary = Path(temp.name)
             temp.write(updated)
@@ -104,7 +88,7 @@ def configure_mcp(graph_command: str, graph_args: list[str], environment: dict[s
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
-    print("Codex MCP 已配置。", flush=True)
+    print(f"项目 MCP 配置已保存至 {path}。", flush=True)
 
 
 def init() -> None:
@@ -122,7 +106,6 @@ def init() -> None:
     # Let CodeGraph select its platform-specific index directory, including WSL.
     print("准备 CodeGraph 索引。", flush=True)
     subprocess.run([graph, "init"], cwd=ROOT, stdin=subprocess.DEVNULL, check=True)
-    sync_graph(graph)
     run(
         str(ZG),
         "--index",
@@ -137,7 +120,6 @@ def init() -> None:
         "!legacy/**",
         env=environment,
     )
-    executable("codex")
     # An installed npm shim is resolved by Codex using PATH; a local install uses Node directly.
     if Path(graph) == local_graph:
         graph_command = executable("node")
@@ -146,7 +128,7 @@ def init() -> None:
     else:
         graph_command, graph_args = graph, ["serve", "--mcp"]
     configure_mcp(graph_command, graph_args, environment)
-    print("工作区检索工具已就绪。Codex 中重连 MCP 或重启后使用新配置。", flush=True)
+    print("工作区检索工具已就绪。Codex 在受信任的项目中加载该配置。", flush=True)
 
 
 def status() -> None:

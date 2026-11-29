@@ -1,36 +1,18 @@
-# Scripts 组织规范
+# 工作区脚本
 
-除了工作区设定和管理，工具按下面的结构放置。
-
-工作区设定入口是根目录的 `dev.ps1`、`dev.sh`，它们调用 `scripts/workspace.py`。在仓库根目录用 `. ./dev.ps1` 或 `source ./dev.sh` 配置当前 shell 并创建所需的 `temp/` 目录；省略参数默认执行 `env`，也可显式指定 `env`。需要设置检索工具时，显式传入 `init`；它会安装缺失的工具、创建索引并更新用户的 Codex MCP 配置。
-
-## 结构
-
-一个工具一个目录。入口和 Python 文件的名字由这个工具决定：
-
-```text
-scripts/<name>/
-  README.md
-  config/
-    <配置文件>.toml
-  <入口>.ps1
-  <入口>.sh
-  <程序>.py
-  ...
-```
-
-`<程序>.py` 实现命令。配置、模板，以及按职责拆出的 Python 模块，放在同一目录。它以脚本方式运行，同目录模块按顶层名字导入。这个目录不是包，不加 `__init__.py`。仓库根目录取 `Path(__file__).resolve().parents[2]`。
-
-`<入口>.ps1` 和 `<入口>.sh` 定位解释器，以 `-B` 运行同目录的 `<程序>.py`，原样转发参数，并返回 Python 的退出码。参数、配置和动作都在 Python 里。两个入口接受同一组参数；短选项在 Python 的参数解析中登记。
-
-阈值、外部命令和扫描路径只留在该目录的配置文件中，由 Python 读取。`README.md` 写这个工具在仓库根目录的调用方式、参数和退出码。
-
-```powershell
-pwsh -File ./scripts/<name>/<入口>.ps1
-```
+安装 Bun 1.4.x，使用带 Node-API 包构建入口的 Nexus checkout，并按其工具链配置准备 Rust。Themelios 和 Nexus checkout 可放在本仓库旁边。
 
 ```sh
-sh scripts/<name>/<入口>.sh
+bun run prepare:workspace
+bun run check
+bun run test
+bun run pack:release
 ```
 
-Windows 入口需要 PowerShell 7 和 PATH 中的 `python`。Linux 和 macOS 入口需要 PATH 中的 `python3`。入口不改当前 shell 的环境，也不安装依赖。工具要使用项目虚拟环境时，调用者先做工作区设定，再由 `<程序>.py` 调用该环境中的解释器。
+`prepare:workspace` 从选定 checkout 用上游正式入口构建包，按 `scripts/development.bun.lock` 安装开发依赖，并把缓存和构建依赖放在 `temp/`。用 `--themelios-source` 和 `--nexus-source` 指定其他 checkout。
+
+已拥有发行包时可用 `bun run deps <Themelios包目录> --nexus <Nexus包>` 安装同一套开发依赖。调整依赖或上游包的依赖合同后，用 `--update-lock` 更新开发锁。发布命令读取本次准备的包输入，生成自己的生产安装清单和锁。`bun run pack:release --lexical` 生成词法发行目录。
+
+GitHub Actions 工作流接收实际的上游 Git ref，运行同一准备、检查和打包命令。如果上游仓库是私有仓库，可配置只读的 `UPSTREAM_READ_TOKEN`。
+
+`bun run build` 编译 CLI 和 SDK。按需查看[开发检查](check/README.md)和[临时数据](temp/README.md)。`. ./dev.ps1 init` 或 `source ./dev.sh init` 设置可选的代码检索工具。

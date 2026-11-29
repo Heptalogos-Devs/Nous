@@ -1,97 +1,107 @@
 # Nous
 
-Nous 是独立安装的长期认知服务，为智能体提供记忆、知识、来源、时间、检索与认知成长，也是 Heptalogos 的认知和人格中心。Python 主应用负责领域、模型、事务、CLI 与程序内 SDK；HTTP、MCP 与远程 SDK 沿后续路线接入。必要的 Native 计算承担 VCP 与检索索引等性能热点。
+Nous 是可独立安装的长期认知服务。你可以记录 Note、写 Journal、保存审阅中的草稿、引用精确的历史原文，并从持续工作中找回所用的资料。CLI、Bun SDK、HTTP、MCP 和 gRPC 共用同一实例。
 
-## 领域
+## 安装
 
-| 名称 | 职责 |
-|---|---|
-| Nous Memory | 记忆、Episode、Journal、来源与认知修订 |
-| Nous Wave | 词项、向量、图关联、VCP、候选融合与重排序等检索算法 |
-| Nous Ego | 自我认识、人格倾向、种子、自我叙事、知识与能力边界 |
-| Nous Social | 人物、群体、社会关系、跨平台身份认识与社会交流惯例 |
-| Nous Context | 当前认知、工作上下文、认知投影与模型实际消费 |
-| Nous Motivation | 愿望、关切和期望状态等长期认知 |
-
-NousQL 是整个 Nous 的查询语言，由 Wave 执行检索。Ego 持有主体对自己的认识；当前心情和实际行为选择由 Heptalogos 持有。Social 的设计对黑话、表情包、GIF、音频梗等社会符号共同组织载体、内容描述、表达含义、情绪或意图、对象、情境和社会使用经验。
-
-## 当前状态
-
-当前 CLI 与程序内 SDK 提供 Note、Journal、写作草稿、概念标注、当前知识检索和反馈，以及实例、配置、诊断、时间、内容、媒体与 Wave 工具。正文和来源固定到精确版本；修订与归档保留历史读取。正文提交后可等待标注和刷新，或由正在运行的宿主在后台执行。手工记录、修订和词项检索无需模型，配置模型后可整理所选材料并生成标注。实际能力和后续工作见[当前工作](docs/CURRENT.md)和[架构](docs/ARCHITECTURE.md)。
-
-此前的服务、SDK 与未迁入的研究材料保存在 [legacy](legacy/README.md)。现行检索计算与索引位于 [native](native/README.md)。
-
-从源码运行需要 Python 3.14、uv、稳定版 Rust 1.97 及系统 C/C++ 编译工具链。Windows 使用 Visual Studio Build Tools 的 C++ 桌面开发组件；Linux/macOS 使用对应平台的 C++ 编译器。`uv sync --locked` 会通过 maturin 构建包含 Python 主应用、Tantivy/Jieba、USearch 和 Wave 数值内核的 `nous-server` 包。在仓库目录先设置开发环境，使缓存和虚拟环境位于 `temp/`：
-
-```powershell
-. ./dev.ps1 env
-```
-
-Linux 和 macOS 使用 `source ./dev.sh env`。随后安装依赖，初始化一个独立实例并检查运行资源：
-
-需要代码检索工具时，可以运行 `. ./dev.ps1 init` 或 `source ./dev.sh init`。该命令准备 CodeGraph、Zvec-grep 和项目索引，并更新用户的 Codex MCP 配置；首次运行需要 Node.js/npm、uv 和 Codex CLI，Codex 需重连 MCP 或重启后读取新配置。检查索引时将 `init` 换成 `status`。
+安装需要 Bun 1.4.x（1.4.4 起）。把完整发行目录复制到安装机器，在该目录执行以下命令。
 
 ```sh
-uv sync --locked --no-dev
-nous --instance ./temp/nous-local init --layout portable
-nous instance register local ./temp/nous-local
-nous instance use local
-nous config list --level advanced
-nous runtime check
-nous tools prompt list
-nous tools content add ./notes.md
+bun install --frozen-lockfile --production
+bun run nous --installation ./data instance init
 ```
 
-工作区环境设定会将虚拟环境中的 `nous` 加入当前终端的 PATH。登记并选择实例后，后续命令使用该实例；显式 `--instance` 或环境变量 `NOUS_INSTANCE` 优先。实例切换见[实例选择](docs/design/interfaces/instance-selection.md)。开发和测试时使用 `uv sync --locked` 安装开发依赖。
+发行目录包含 Nous、Themelios 和锁定的安装清单。词法检索发行包可以直接写作、读取和搜索。需要语义、混合或拓扑检索时，选择包含当前平台 Nexus 原生包的发行目录，并在实例中配置嵌入模型。Bun 从配置的包注册表取得公开依赖。
 
-记录一段经历或手写一篇 Journal 后，可以直接用自然语言查询当前认识：
+`--installation` 或 `NOUS_HOME` 指定数据根。一个数据根可以托管多个实例，用 `--instance <name>` 选择，缺省为 `default`。示例在发行目录运行，命令中的 `<…>` 替换为实际返回的引用。
+
+## 写作与引用
 
 ```sh
-nous note add --text "取消等待后，后台线程仍在读文件。" --remember
-nous journal create --text "资源需要持有到实际工作结束。" --title "资源释放"
-nous query "任务结束后文件为什么还被占用" --mode lexical
-nous read "替换为返回的完整修订标识符" --sources
+bun run nous --installation ./data note add --text "线程会持续持有文件直到实际任务结束。" --remember
+bun run nous --installation ./data journal create --text "关闭策略见[原始记录](source:S1)。" --source "<note-revision>"
+bun run nous --installation ./data read "<journal-revision>" --sources
+bun run nous --installation ./data replace "<journal-revision>" --file ./updated.md
+bun run nous --installation ./data history "<journal>"
+bun run nous --installation ./data diff "<first-revision>" "<latest-revision>"
 ```
 
-配置写作和标注任务后，可用 `nous journalize --source "<Note标识符>" --file ./paper.pdf --topic "<主题>"` 生成可读草稿。用 `journal draft read` 查看、`journal draft revise` 修改并产生新草稿，再用 `journal draft adopt` 明确采用；`journal annotate` 可以提出并采用概念标注。完整命令、修订、来源用途和反馈见[认知命令](docs/design/interfaces/cognition-cli.md)。
+普通引用用 `--source`，明确支撑当前结论的来源用 `--current-basis`，用于启发的来源用 `--inspiration`。在正文中使用 `[可读名称](source:S1)`，保存时固定来源的修订和原文选区。可用 `--sources-file` 提供 PDF 选页或多个不连续的文稿选区。正式格式见[命令说明](docs/design/interfaces/cognition-cli.md)。
 
-`note edit` 和 `journal edit` 直接编辑实例持有的恢复文件。保存遇到锁、冲突或其他错误时，保留稿件并显示会话路径；用 `nous journal edit --resume <会话.json>` 或 `nous note edit --resume <会话.json>` 按原基准继续提交。已提交但终端输出失败的恢复复用原修订。
+创建或替换正文时，`--text`、`--file` 和 `--stdin` 选择其中一种输入。替换、局部修改、归档和恢复使用精确修订作为基准。可直接传精确修订，也可传文稿引用并指定 `--expected`。
 
-请求失败时，可用返回的操作关联执行 `nous runtime logs --operation <操作引用>`；保留日志与能力状态见[诊断指南](docs/design/interfaces/diagnostics.md)。
-
-需要在后台运行保存后的维护时，先在一个终端启动实例宿主：
+## 草稿与编辑
 
 ```sh
-nous runtime run
+bun run nous --installation ./data journal draft create --file ./proposal.md
+bun run nous --installation ./data journal draft read "<draft>"
+bun run nous --installation ./data journal draft revise "<draft>" --file ./reviewed.md
+bun run nous --installation ./data journal draft adopt "<revised-draft>"
 ```
 
-在另一个终端保存文稿，并按返回的操作标识查看或等待本次运行的维护：
+针对已有 Journal 起草时，使用 `--base "<journal-revision>" --intent edit`。重复采纳返回同一正式修订。配置模型后，可用 `journal draft generate <request.json>` 根据精确材料生成新篇、局部编辑、重写或反思。查看草稿后再采纳。
+
+`journal edit "<journal>"` 或 `note edit "<note>"` 通过 `VISUAL` 或 `EDITOR` 打开工作副本。`--prepare` 显示工作副本和会话描述文件的路径。编辑中止或基准冲突时，终端会显示保留稿件。修改文件后可按原基准恢复。
 
 ```sh
-nous journal create --file ./journal.md --annotate --background --refresh-mode lexical
-nous runtime operations list
-nous runtime operations wait <操作标识>
+bun run nous --installation ./data journal edit --resume "<session.json>"
 ```
 
-配置好标注任务后，保存时增加 `--annotate`。后台工作由当前 Runtime 持有；运行期结束后，已保存的正文、结果、草稿和快照仍可读取，未完成的维护可重新发起。没有宿主的短命令可以等待维护或只保存正文。程序内使用 `async with open_instance(instance)`；需要在该作用域内启动后台工作时传入 `allow_background=True`。详情见[宿主与运行期操作](docs/design/interfaces/jobs-and-host.md)及[程序示例](docs/examples/durable-cognition/host-use.py)。
+若另一轮修改已提交，恢复会显示当前版本和原基准，并保留稿件。合并两份正文后，可以用当前精确修订执行 `replace`，文件参数指向合并稿。
 
-源码安装使用仓库中的 `uv sync --locked`。`uv build` 生成同一平台的完整 wheel 与源码分发包；wheel 可用 `pip install <wheel路径>` 安装，无需单独取得 Native 包。源码分发包安装时需要上述构建工具链。
-
-按[模型配置示例](docs/examples/models.toml)在实例 `nous.toml` 中填写网关、凭据引用、模型与任务后，可以发现模型、处理资料并读取结果：
+## 检索与持续工作
 
 ```sh
-nous tools model discover gateway
-nous tools model run --task summarize --input ./notes.md
-nous tools media analyze ./photo.png --strategy describe_then_structure
-nous tools result read "替换为返回的完整结果标识符" --sources
-nous tools embedding probe text-embedding --input ./notes.md
-nous tools wave build --manifest ./docs/examples/wave/collection.json --space chosen-text
-nous tools wave query "替换为构建返回的完整快照标识符" "取消后文件为何仍被占用" --mode hybrid --explain
-nous tools wave read "替换为构建返回的完整快照标识符" "candidate-key" --sources
+bun run nous --installation ./data query "资源 生命周期" --mode lexical --limit 5
+bun run nous --installation ./data work create "资源关闭研究" "核对实际使用者的责任"
+bun run nous --installation ./data query "任务取消后何时释放文件" --work "<work-revision>" --save
+bun run nous --installation ./data evidence follow "<evidence-ref>" 1
+bun run nous --installation ./data work record-use "<work-revision>" "确定关闭顺序" --evidence "<evidence-ref>" --ranks 1
+bun run nous --installation ./data feedback record --evidence "<evidence-ref>" --rank 1 --category retrieval --value positive
 ```
 
-将示例标识符替换为实际返回的完整可读标识符并保留引号，chosen-text 替换为已配置空间，candidate-key 使用实际命中键并保留引号；Embedding 空间按 probe 结果配置后使用 `tools embedding run --space <空间名> --purpose document --input ./notes.md`。音视频处理需要可从 PATH 找到的 FFmpeg 和 ffprobe，也可以通过 `media.ffmpeg_path`、`media.ffprobe_path` 指定可执行文件。详细命令和选项见[工具命令](docs/design/interfaces/tools-cli.md)、[Wave 命令](docs/design/interfaces/wave-cli.md)、[本地网关](docs/development/local-gateway.md)与[实际使用通路](docs/development/model-media-walkthrough.md)。
+词法检索覆盖当前的 Journal 和标记为记忆的 Note。结果带精确修订和可读的 UTF-8 原文选区。保存的证据可在文稿更新后继续读取。指定 `--work` 时，查询使用对应修订的目标、焦点、问题、决定和选中的原文。
 
-## 产品范围
+配置写作模型后，`steward arrange "<evidence-ref>" --purpose "解释资源释放时序"` 生成带来源的阅读稿。`steward read "<reading-ref>"` 读回结果，`--json` 返回每项引用的实际选区。
 
-Nous 的长期范围包括材料、来源及五轴时间，以及 Memory、Episode、Journal、Ego、Social、LanguageConvention、Motivation 和知识检索。当前正式入口是 CLI 与程序内 SDK，已接通的领域和后续建设按[当前工作](docs/CURRENT.md)区分。
+独立资料集使用 `tools wave`，可以直接构建发行包中的[示例清单](docs/examples/wave/collection.json)。模型请求、提示词、媒体处理和嵌入检查使用 `tools` 下的具名命令。参见[Wave 集合](docs/design/interfaces/wave-cli.md)与[内容、模型与媒体工具](docs/design/interfaces/tools-cli.md)。
+
+## SDK 和宿主
+
+```ts
+import { openNousInstallation } from "nous";
+
+const instance = openNousInstallation("./data").instance("default");
+const session = await instance.open();
+try {
+  const saved = await session.api.manuscripts.createJournal({
+    body: "# 资源释放\n\n实际任务结束后才释放文件。",
+  });
+  const exact = await session.api.manuscripts.read({
+    target: saved.revision,
+    sources: true,
+  });
+  console.log(exact.body);
+  console.log(await session.api.wave.query({ text: "资源释放" }));
+} finally {
+  await session.close();
+}
+```
+
+用 `nous serve` 启动已配置的 HTTP、MCP HTTP 和 gRPC 服务，或运行 `nous mcp` 使用本机 stdio。配置路径、鉴权与实例维护见[实例与宿主](docs/design/interfaces/instance-selection.md)。
+
+## 从源码打包
+
+安装 Bun 1.4.x，并将适用的 Themelios 与 Nexus 源码放在 Nous 旁边。在 Nous 源码目录运行：
+
+```sh
+bun run prepare:workspace
+bun run check
+bun run test
+bun run pack:release
+bun run pack:release --lexical
+```
+
+准备命令通过上游正式入口构建包，并按开发锁安装依赖。其他源码路径和直接使用包文件的方式见[工作区脚本](scripts/README.md)。
+
+通过 `nous runtime run` 启动宿主后，另一终端可继续执行普通命令。用 `operations describe <ID>` 获取操作合同，用 `runtime check`、`runtime logs` 和 `time` 查看运行和时间信息。参见[宿主与后台操作](docs/design/interfaces/jobs-and-host.md)、[诊断](docs/design/interfaces/diagnostics.md)和[时间值](docs/design/interfaces/time-cli.md)。

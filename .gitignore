@@ -1,6 +1,7 @@
 # Local workspace and runtime files
 /temp/
 /work/
+/.codex/config.toml
 .env
 .env.*
 !.env.example

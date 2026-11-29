@@ -1,0 +1,20 @@
+{% if topic %}主题：{{ topic }}
+{% endif %}{% if instruction %}本次要求：{{ instruction }}
+{% endif %}{% if author %}作者：{{ author }}
+{% endif %}{% if viewpoint %}视角：{{ viewpoint }}
+{% endif %}{% if purpose %}用途：{{ purpose }}
+{% endif %}
+{% if inherited.size > 0 %}
+## 基准正文已有引用
+{% for entry in inherited %}- {{ entry.key }}{% if entry.name %} · {{ entry.name }}{% endif %}
+{% endfor %}{% endif %}
+{% if sources.size > 0 %}
+## 本次实际输入
+{% for source in sources %}{% assign entry = catalog[forloop.index0] %}
+### 附件 {{ source.key }}{% if entry.name %} · {{ entry.name }}{% elsif source.name %} · {{ source.name }}{% endif %}
+{% if entry.kind == 'target' %}编辑范围：{{ entry.key }}{% elsif entry.kind == 'base' %}基准全文{% else %}正文引用键：{{ entry.key }}{% endif %}
+原件范围：{{ source.originalExtent | extent }}；选区：{{ source.requestedRange | range }}
+实际交付：{% for part in source.delivered %}{{ part | delivery }}{% unless forloop.last %}；{% endunless %}{% endfor %}
+{% endfor %}
+附件内容依照这个顺序提供。
+{% endif %}
